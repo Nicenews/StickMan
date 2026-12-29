@@ -1,0 +1,14 @@
+{
+  "name": "stman3-editor",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/run.test.js",
+    "build": "esbuild src/main.js --bundle --outfile=dist/app.js && esbuild src/solver-test.js --bundle --outfile=dist/solver-test.js && node build-page.mjs",
+    "watch": "esbuild src/main.js --bundle --outfile=dist/app.js --watch"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

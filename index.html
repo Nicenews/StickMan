@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stman3 객체 에디터</title>
+<meta name="claude:search" content="스틱맨과 구조물 객체를 만드는 2D 에디터. 링크, 삼각형, 사각형, 원, 면을 추가해 끌고, 각도·비율·슬라이더 규칙과 고정으로 움직임을 정하고, JSON 파일로 저장하고 연다. PC의 마우스와 태블릿의 여러 손가락을 지원한다. 파란 도구 막대와 흰 캔버스로 된 stick figure rig editor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{--bar:light-dark(#1f3fd6,#1b2f9e);--bar-soft:light-dark(#3f5ce3,#3148bd);--panel:light-dark(#fff,#171a22);--ink:light-dark(#14171f,#eceef5);--quiet:light-dark(#596073,#a3abc0);--line:light-dark(#dde0ea,#2c313e);--soft:light-dark(#eef1fb,#232835);--accent:light-dark(#1f3fd6,#8ea2ff);--red:light-dark(#c9152a,#ff7681);
+color-scheme:light;margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--panel);color:var(--ink);font:15px/1.45 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+body[data-ground=dark]{color-scheme:dark}
+button,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 11px;border:0;border-radius:7px;background:var(--soft);font-weight:600;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;white-space:nowrap}
+button:hover:not(:disabled){filter:brightness(.96)}
+button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg .filled{fill:currentColor;stroke:none}
+@media (pointer:coarse){button,input{min-height:42px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-ground="light">
+<style>
+#top{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 12px;background:var(--bar);color:#fff}
+#top>div{display:flex;gap:5px}
+#top>div:nth-child(3){margin-inline:auto}
+#top button{background:var(--bar-soft)}
+#top button[aria-pressed=true]{background:#fff;color:#1b2f9e}
+#top button:hover:not(:disabled){filter:brightness(1.08)}
+#top :focus-visible{outline-color:#fff}
+#top .icon{padding:4px 8px}
+#zoom{min-width:60px;font-variant-numeric:tabular-nums}
+@media (max-width:640px){#top{gap:6px 8px;padding:8px}#top>div{gap:4px}#top>div:nth-child(even){margin-left:auto}#top>div:nth-child(3){margin-inline:0}#top button{padding-inline:7px}#top .icon{padding-inline:7px}#zoom{min-width:54px}}
+#connect[data-ready=true]{background:#ffd34d;color:#14171f}
+</style>
+<header id="top">
+  <div>
+    <button type="button" id="toggle-left" aria-controls="left">도구</button>
+    <button type="button" id="undo" class="icon" data-icon="undo" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)"></button>
+    <button type="button" id="redo" class="icon" data-icon="redo" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)"></button>
+  </div>
+  <div>
+    <button type="button" id="zoomout" class="icon" data-icon="minus" aria-label="축소" title="축소"></button>
+    <button type="button" id="zoom" aria-label="100%로 보기" title="100%로 보기">100%</button>
+    <button type="button" id="zoomin" class="icon" data-icon="plus" aria-label="확대" title="확대"></button>
+    <button type="button" id="fit" class="icon" data-icon="fit" aria-label="전체 맞춤" title="전체 맞춤"></button>
+  </div>
+  <div>
+    <button type="button" id="edit" title="끄면 일반 모드입니다">편집 모드</button>
+    <button type="button" id="length" title="길이 변경 (Alt)">길이 변경</button>
+    <button type="button" id="connect" title="겹친 노드를 하나로 합치기">연결</button>
+  </div>
+  <div>
+    <button type="button" id="demo">데모</button>
+    <button type="button" id="ground" class="icon" data-icon="ground" aria-label="어두운 배경" title="배경 전환"></button>
+    <button type="button" id="toggle-right" aria-controls="right">속성</button>
+  </div>
+</header>
+
+<style>
+#work{position:relative;display:flex;overflow:hidden}
+#stage{flex:1 1 0;width:0;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+--light-ground:#ffffff;--light-grid:#d5d9e6;--light-accent:#1f3fd6;--light-fixed:#d9182b;--light-rule:#f07800;--light-label:#14171f;--light-halo:;
+--dark-ground:#12151c;--dark-grid:#333a4a;--dark-accent:#8ea2ff;--dark-fixed:#ff5a66;--dark-rule:#ffa24d;--dark-label:#eceef5;--dark-halo:#c6cfe6}
+.panel{flex:none;width:236px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);padding:4px 12px 20px;-webkit-user-select:none;user-select:none}
+#left{border-right:1px solid var(--line);display:flex;flex-direction:column}
+#right{width:256px;border-left:1px solid var(--line)}
+.panel h2{margin:14px 0 7px;font-size:14px;font-weight:600;color:var(--quiet)}
+.panel h3{margin:0 0 8px;font-size:18px;line-height:1.25}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.three button,.two button{padding-inline:4px}
+.shape{flex-direction:column;gap:1px;min-height:58px;font-size:14px}
+.shape svg{width:28px;height:28px;stroke-width:1.8}
+#save[data-ready=true]{background:var(--accent);color:var(--panel)}
+#delete{width:100%;margin-top:6px;color:var(--red)}
+ul{list-style:none;margin:0;padding:0}
+#elements{flex:1 0 160px;overflow-y:auto;border-top:1px solid var(--line)}
+.row{width:100%;justify-content:space-between;background:none;border-radius:6px;font-weight:400;padding:4px 8px}
+.row small{font-size:13px;color:var(--quiet);overflow:hidden;text-overflow:ellipsis}
+.row[aria-pressed=true]{background:var(--accent)}
+.row[aria-pressed=true] small{color:inherit}
+.empty,.note{color:var(--quiet);font-size:14px;margin:6px 0}
+.field{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}
+.field input{width:100%;height:36px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:16px;user-select:text;-webkit-user-select:text}
+.field input[type=color]{padding:3px;cursor:pointer}
+.number{position:relative;display:block}
+.number input{padding-right:30px;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.number input::-webkit-inner-spin-button{appearance:none;margin:0}
+.number i{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--quiet);pointer-events:none}
+#properties button{width:100%;margin-bottom:6px}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:8px}
+@media (pointer:coarse){.field input{height:42px}}
+@media (max-width:899px){.panel{position:absolute;inset-block:0;z-index:2;width:min(280px,82vw);box-shadow:0 0 24px rgb(0 0 0/.25)}#left{left:0}#right{right:0;width:min(290px,84vw)}}
+</style>
+<main id="work">
+  <section id="left" class="panel" aria-label="도구">
+    <h2>파일</h2>
+    <div class="three">
+      <button type="button" id="new">New</button>
+      <button type="button" id="open">Open</button>
+      <button type="button" id="save">Save</button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <h2>요소 추가</h2>
+    <div class="three">
+      <button type="button" class="shape" data-shape="link" data-icon="link">링크</button>
+      <button type="button" class="shape" data-shape="triangle" data-icon="triangle">삼각형</button>
+      <button type="button" class="shape" data-shape="rectangle" data-icon="rectangle">사각형</button>
+      <button type="button" class="shape" data-shape="circle4" data-icon="circle4">원4</button>
+      <button type="button" class="shape" data-shape="circle2" data-icon="circle2">원2</button>
+      <button type="button" class="shape" data-tool="face" data-icon="face">면 만들기</button>
+    </div>
+    <button type="button" id="delete" title="고른 요소 지우기 (Delete)">Delete</button>
+    <h2>요소 목록</h2>
+    <ul id="elements"></ul>
+  </section>
+  <canvas id="stage" aria-label="객체를 그리는 캔버스"></canvas>
+  <section id="right" class="panel" aria-label="속성">
+    <h2>속성</h2>
+    <div id="properties"></div>
+    <h2>겹침 순서</h2>
+    <div class="two">
+      <button type="button" data-place="front">맨 앞</button>
+      <button type="button" data-place="forward">앞으로</button>
+      <button type="button" data-place="back">맨 뒤</button>
+      <button type="button" data-place="backward">뒤로</button>
+    </div>
+    <h2>기준점</h2>
+    <div class="pair"><strong id="base"></strong><button type="button" id="setbase">고른 노드로 지정</button></div>
+    <h2>규칙 추가</h2>
+    <div class="three">
+      <button type="button" data-tool="angle">각도</button>
+      <button type="button" data-tool="ratio">비율</button>
+      <button type="button" data-tool="slider">슬라이더</button>
+    </div>
+    <h2>규칙 목록</h2>
+    <ul id="rules"></ul>
+  </section>
+</main>
+
+<style>
+#status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 18px;padding:6px 14px 7px;border-top:1px solid var(--line);font-size:14px}
+#message{margin:0;flex:1 1 300px;height:1.45em;overflow:hidden}
+#message[data-ok=false]{color:var(--red);font-weight:600}
+#status span{color:var(--quiet);font-variant-numeric:tabular-nums}
+#status div{display:flex;gap:14px}
+@media (max-width:640px){#message{flex-basis:100%;height:2.9em}}
+dialog{width:min(420px,calc(100vw - 32px));border:0;border-radius:12px;padding:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 48px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(10 14 30/.45)}
+dialog p{margin:0 0 18px;font-size:17px}
+dialog form{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+dialog button[value=save]{background:var(--accent);color:var(--panel)}
+</style>
+<footer id="status">
+  <p id="message" role="status"></p>
+  <div><span id="counts"></span><span id="version"></span></div>
+</footer>
+<dialog id="confirm" aria-labelledby="confirm-text">
+  <p id="confirm-text"></p>
+  <form method="dialog">
+    <button value="cancel">취소</button>
+    <button value="discard">저장하지 않고 계속</button>
+    <button value="save">저장하고 계속</button>
+  </form>
+</dialog>
+<script src="dist/app.js"></script>
+</body>
+</html>

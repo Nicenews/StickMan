@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stman3 솔버 테스트 v9</title>
+<meta name="claude:search" content="Stman3 2D 객체 에디터의 솔버를 손으로 시험하는 페이지. 스틱맨, 삼각형 3개 트러스, 육각형 폐곡선의 노드와 링크를 마우스나 손가락으로 끌고, 고정·길이 변경·규칙을 켜고 끄며, 자동 검사를 실행한다. 흰 캔버스와 파란 조작판으로 된 inverse kinematics, constraint solver playground.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--field:light-dark(#1f3fd6,#1a2f9c);--on:#fff;--soft:light-dark(#4460e4,#2d46c4);--bg:light-dark(#fff,#0f1116);--ink:light-dark(#14171f,#eef0f6);--line:light-dark(#d9dce6,#2b2f3a);--red:light-dark(#d9182b,#ff5a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--field);color:var(--on);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;font-weight:600;color:var(--on);background:var(--soft);border:0;border-radius:8px;min-height:44px;padding:4px 12px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:#fff;color:#1a2f9c}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px}
+h1{font-size:18px;line-height:1.2;margin:0;flex:1 0 auto}
+#models{display:flex;gap:6px}
+#work{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--bg);color:var(--ink)}
+#stage{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--c-label:var(--ink);--c-halo:light-dark(rgba(255,255,255,.01),#c9d2ea);--c-ground:var(--bg);--c-accent:light-dark(#1f3fd6,#8ea2ff);--c-fixed:var(--red);--c-grid:var(--line);--c-rule:light-dark(#ff8a1f,#ffa24d)}
+#status{padding:6px 16px 8px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:0 16px;justify-content:space-between;font-size:14px}
+#message{margin:0;flex:1 1 240px;height:1.5em;overflow:hidden}
+@media (max-width:640px){#message{flex-basis:100%;height:3em}}
+#status dl{margin:0;display:flex;gap:14px}
+#status dl div{display:flex;gap:5px}
+dt{opacity:.75}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+#dock{padding:10px 16px 14px;display:grid;gap:10px;align-content:start}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#rules button{padding-inline:2px;font-size:15px}
+#report{position:absolute;inset:0;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr)}
+#report div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+#summary{font-size:20px;font-weight:600;margin:0}
+#report button{background:var(--field)}
+#results{margin:0;padding:4px 16px 24px;list-style:none;overflow-y:auto;font-size:15px}
+#results li{padding:7px 0 7px 26px;position:relative;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#results li::before{content:"";position:absolute;left:4px;top:13px;width:6px;height:11px;border:solid light-dark(#1f3fd6,#8ea2ff);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#results .group{padding:18px 0 4px;font-weight:600;font-size:16px}
+#results .group::before{content:none}
+#results .bad{color:var(--red);font-weight:600}
+#results .bad::before{border-color:var(--red);border-width:0 0 2.5px 0;transform:none;width:12px;left:2px;height:7px}
+#probe{position:absolute;visibility:hidden}
+@media (min-width:860px){
+body{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 300px}
+header{grid-column:1/-1}
+#dock{padding-top:4px}
+.row{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rules{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-height:520px) and (max-width:859px){#rulebox{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>솔버 테스트</h1>
+  <nav id="models" aria-label="테스트 모델"></nav>
+</header>
+<main id="work">
+  <canvas id="stage" aria-label="끌어서 움직이는 캔버스"></canvas>
+  <div id="status">
+    <p id="message" role="status"></p>
+    <dl>
+      <div><dt>길이 오차</dt><dd id="error">0.000px</dd></div>
+      <div><dt>계산</dt><dd id="time">0.0ms</dd></div>
+      <div><dt>버전</dt><dd>9</dd></div>
+    </dl>
+  </div>
+  <section id="report" hidden aria-label="자동 검사 결과">
+    <div><p id="summary" role="status"></p><button type="button" id="close">닫기</button></div>
+    <ul id="results"></ul>
+  </section>
+  <span id="probe"></span>
+</main>
+<aside id="dock">
+  <div class="row">
+    <button type="button" id="length" aria-pressed="false">길이 변경</button>
+    <button type="button" id="edit" aria-pressed="true">편집 모드</button>
+    <button type="button" id="fit">전체 맞춤</button>
+    <button type="button" id="undo">되돌리기</button>
+    <button type="button" id="redo">다시 실행</button>
+    <button type="button" id="reset">처음 모양</button>
+  </div>
+  <div id="rulebox"><div id="rules" role="group" aria-label="규칙 켜고 끄기"></div></div>
+  <button type="button" id="run">자동 검사 실행</button>
+</aside>
+<script src="dist/solver-test.js"></script>
+</body>
+</html>
