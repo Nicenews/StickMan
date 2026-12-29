@@ -1,7 +1,7 @@
 /** 왼쪽의 요소 목록과 오른쪽의 속성·기준점·순서·규칙 목록 */
 import { findItem, getNode } from '../core/model.js';
 import { stackOf } from '../core/elements.js';
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 
 const RULES = { angle: '각도', ratio: '비율', slider: '슬라이더' };
 const show = (n) => String(Math.round(n * 100) / 100);
@@ -22,20 +22,21 @@ function nodeNote(scene, n) {
 }
 
 /**
- * 내용이 달라졌을 때만 다시 그리는 목록
- * @param {HTMLElement} box @param {(scene:any)=>{kind:string, id:number, name:string, note:string}[]} rowsOf
+ * 내용이 달라졌을 때만 다시 그리는 목록. 갱신 함수는 항목 수를 돌려준다.
+ * @param {HTMLElement} box @param {(scene:any)=>{kind:string, id:number, name:string, note:string, icon?:string}[]} rowsOf
  */
 function list(box, editor, rowsOf, empty) {
   let drawn = '';
   return () => {
     const rows = rowsOf(editor.scene);
     const key = JSON.stringify([rows, editor.selection]);
-    if (key === drawn) return;
+    if (key === drawn) return rows.length;
     drawn = key;
     box.replaceChildren(...(rows.length ? rows.map((r) => h('li', {}, h('button', {
       type: 'button', class: 'row', 'aria-pressed': String(same(r, editor.selection)), onclick: () => editor.select({ kind: r.kind, id: r.id }),
-    }, h('span', {}, r.name), h('small', {}, r.note)))) : [h('li', { class: 'empty' }, empty)]));
+    }, r.icon ? icon(r.icon) : null, h('span', {}, r.name), h('small', {}, r.note)))) : [h('li', { class: 'empty' }, empty)]));
     box.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+    return rows.length;
   };
 }
 
@@ -43,10 +44,10 @@ function list(box, editor, rowsOf, empty) {
 export function elementList(box, editor) {
   return list(box, editor, (scene) => [
     ...stackOf(scene).reverse().map(({ kind, element: e }) => ({
-      kind, id: e.id, name: nameOf(kind, e),
+      kind, id: e.id, name: nameOf(kind, e), icon: kind === 'circle' ? e.kind : kind,
       note: kind === 'link' ? `노드 ${e.a}, ${e.b}` : kind === 'face' ? `노드 ${e.nodes.length}개` : '',
     })),
-    ...scene.nodes.filter((n) => !n.internal).map((n) => ({ kind: 'node', id: n.id, name: nameOf('node', n), note: nodeNote(scene, n) })),
+    ...scene.nodes.filter((n) => !n.internal).map((n) => ({ kind: 'node', id: n.id, name: nameOf('node', n), icon: 'node', note: nodeNote(scene, n) })),
   ], '왼쪽 위의 도구로 요소를 추가하세요');
 }
 

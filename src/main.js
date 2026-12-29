@@ -9,7 +9,7 @@ import { fileName, keepAcrossReload, saveFile } from './ui/host.js';
 import { elementList, markedNodes, propertyPanel, ruleList } from './ui/panels.js';
 import { View } from './view/view.js';
 
-export const VERSION = '1.1';
+export const VERSION = '1.2';
 
 const $ = (id) => document.getElementById(id);
 const HINT = '노드, 링크, 원, 면을 끌어 움직이세요. 노드를 두 번 누르면 고정됩니다';
@@ -50,8 +50,9 @@ function refresh() {
   $('base').textContent = scene.baseNode === null ? '없음' : `노드 ${scene.baseNode}`;
   $('setbase').disabled = selection?.kind !== 'node' || selection.id === scene.baseNode;
   $('counts').textContent = `노드 ${scene.nodes.filter((n) => !n.internal).length}, 링크 ${scene.links.length}, 규칙 ${scene.rules.length}`;
+  $('element-count').textContent = `${lists[0]()}개`;
+  $('rule-count').textContent = `${lists[1]()}개`;
   if (!session) $('save').dataset.ready = String(editor.modified);
-  for (const update of lists) update();
 }
 
 /** 고른 노드에 겹쳐 있어 연결할 수 있는 노드 */
@@ -295,7 +296,9 @@ addEventListener('blur', releaseAlt);
 
 function setGround(ground) {
   document.body.dataset.ground = ground;
-  $('ground').setAttribute('aria-pressed', String(ground === 'dark'));
+  const next = ground === 'dark' ? '흰 배경으로 바꾸기' : '어두운 배경으로 바꾸기';
+  $('ground').setAttribute('aria-label', next);
+  $('ground').title = next;
   const css = getComputedStyle($('stage'));
   for (const key of Object.keys(view.colors)) view.colors[key] = css.getPropertyValue(`--${ground}-${key}`).trim();
   dirty = true;
@@ -308,7 +311,7 @@ editor.on('message', ({ text, ok }) => say(text, ok));
 new ResizeObserver(() => { view.resize(); dirty = true; }).observe($('stage'));
 $('version').textContent = `버전 ${VERSION}`;
 drawPanels();
-setGround('light');
+setGround('dark');
 view.resize();
 fit();
 refresh();

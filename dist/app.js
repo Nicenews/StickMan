@@ -2307,6 +2307,11 @@
     plus: ["M6 12h12", "M12 6v12"],
     fit: ["M4 9V4h5", "M15 4h5v5", "M20 15v5h-5", "M9 20H4v-5"],
     ground: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z", "f:M12 4a8 8 0 0 1 0 16Z"],
+    new: ["M13 3H6v18h12V8Z", "M13 3v5h5"],
+    open: ["M3 19V5h6l2 3h10v11Z"],
+    save: ["M12 3v12", "M7 10l5 5 5-5", "M4 20h16"],
+    demo: ["M7 4l12 8-12 8Z"],
+    node: ["f:M12 7a5 5 0 1 0 .01 0Z"],
     link: ["M6.5 17.5l11-11", "f:M5 16.500a2.500 2.500 0 1 0 .01 0Z", "f:M19 2.500a2.500 2.500 0 1 0 .01 0Z"],
     triangle: ["M12 5 20 19H4Z"],
     rectangle: ["M4 6.500h16v11H4Z"],
@@ -2381,15 +2386,16 @@
     return () => {
       const rows2 = rowsOf(editor2.scene);
       const key = JSON.stringify([rows2, editor2.selection]);
-      if (key === drawn) return;
+      if (key === drawn) return rows2.length;
       drawn = key;
       box.replaceChildren(...rows2.length ? rows2.map((r) => h("li", {}, h("button", {
         type: "button",
         class: "row",
         "aria-pressed": String(same(r, editor2.selection)),
         onclick: () => editor2.select({ kind: r.kind, id: r.id })
-      }, h("span", {}, r.name), h("small", {}, r.note)))) : [h("li", { class: "empty" }, empty)]);
+      }, r.icon ? icon(r.icon) : null, h("span", {}, r.name), h("small", {}, r.note)))) : [h("li", { class: "empty" }, empty)]);
       box.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
+      return rows2.length;
     };
   }
   function elementList(box, editor2) {
@@ -2398,9 +2404,10 @@
         kind,
         id: e.id,
         name: nameOf(kind, e),
+        icon: kind === "circle" ? e.kind : kind,
         note: kind === "link" ? `\uB178\uB4DC ${e.a}, ${e.b}` : kind === "face" ? `\uB178\uB4DC ${e.nodes.length}\uAC1C` : ""
       })),
-      ...scene.nodes.filter((n) => !n.internal).map((n) => ({ kind: "node", id: n.id, name: nameOf("node", n), note: nodeNote(scene, n) }))
+      ...scene.nodes.filter((n) => !n.internal).map((n) => ({ kind: "node", id: n.id, name: nameOf("node", n), icon: "node", note: nodeNote(scene, n) }))
     ], "\uC67C\uCABD \uC704\uC758 \uB3C4\uAD6C\uB85C \uC694\uC18C\uB97C \uCD94\uAC00\uD558\uC138\uC694");
   }
   function ruleList(box, editor2) {
@@ -2893,7 +2900,7 @@
   };
 
   // src/main.js
-  var VERSION2 = "1.1";
+  var VERSION2 = "1.2";
   var $ = (id) => document.getElementById(id);
   var HINT = "\uB178\uB4DC, \uB9C1\uD06C, \uC6D0, \uBA74\uC744 \uB04C\uC5B4 \uC6C0\uC9C1\uC774\uC138\uC694. \uB178\uB4DC\uB97C \uB450 \uBC88 \uB204\uB974\uBA74 \uACE0\uC815\uB429\uB2C8\uB2E4";
   var editor = new Editor(stickman().scene);
@@ -2926,8 +2933,9 @@
     $("base").textContent = scene.baseNode === null ? "\uC5C6\uC74C" : `\uB178\uB4DC ${scene.baseNode}`;
     $("setbase").disabled = selection?.kind !== "node" || selection.id === scene.baseNode;
     $("counts").textContent = `\uB178\uB4DC ${scene.nodes.filter((n) => !n.internal).length}, \uB9C1\uD06C ${scene.links.length}, \uADDC\uCE59 ${scene.rules.length}`;
+    $("element-count").textContent = `${lists[0]()}\uAC1C`;
+    $("rule-count").textContent = `${lists[1]()}\uAC1C`;
     if (!session) $("save").dataset.ready = String(editor.modified);
-    for (const update of lists) update();
   }
   function candidate() {
     const { selection } = editor;
@@ -3154,7 +3162,9 @@
   addEventListener("blur", releaseAlt);
   function setGround(ground) {
     document.body.dataset.ground = ground;
-    $("ground").setAttribute("aria-pressed", String(ground === "dark"));
+    const next2 = ground === "dark" ? "\uD770 \uBC30\uACBD\uC73C\uB85C \uBC14\uAFB8\uAE30" : "\uC5B4\uB450\uC6B4 \uBC30\uACBD\uC73C\uB85C \uBC14\uAFB8\uAE30";
+    $("ground").setAttribute("aria-label", next2);
+    $("ground").title = next2;
     const css = getComputedStyle($("stage"));
     for (const key of Object.keys(view.colors)) view.colors[key] = css.getPropertyValue(`--${ground}-${key}`).trim();
     dirty = true;
@@ -3167,7 +3177,7 @@
   }).observe($("stage"));
   $("version").textContent = `\uBC84\uC804 ${VERSION2}`;
   drawPanels();
-  setGround("light");
+  setGround("dark");
   view.resize();
   fit();
   refresh();
