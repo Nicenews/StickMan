@@ -634,6 +634,28 @@ export const CASES = [
     checkScene(s);
     ok(Math.abs(s.rules.find((r) => r.type === 'angle').value - value) > 0.1, '비율을 따라 움직인 첫 노드의 새 각도가 저장되어야 함');
   } },
+  { group: '규칙', name: '각도의 첫 노드가 고정이어도 비율의 끝을 끌면 중심은 제자리다', run() {
+    for (const held of ['없음', '영구', '임시']) {
+      for (const pull of ['first', 'third']) {
+        const { s, p, m, q } = bar();
+        const leg = addNode(s, 0, 40);
+        addLink(s, m, leg);
+        ok(addRule(s, 'angle', [leg, m, q]).ok, '각도 규칙 추가');
+        if (held === '영구') at(s, leg).fixed = true;
+        const value = () => s.rules.find((r) => r.type === 'angle').value;
+        const before = value();
+        const id = pull === 'first' ? p : q;
+        const x = Math.sign(at(s, id).x) * 15;
+        const result = dragTo(s, node(id), { x, y: 15 }, { tempFixed: held === '임시' ? [leg] : [] });
+        checkScene(s);
+        ok(result.reached, `${held} 고정: 목표에 도달해야 함`);
+        close(at(s, m).x, 0, `${held} 고정: 중심 x`);
+        close(at(s, m).y, 0, `${held} 고정: 중심 y`);
+        if (held === '없음') close(value(), before, '첫 노드가 돌아 사이각을 지켜야 함', 0.001);
+        else ok(Math.abs(value() - before) > 0.1, `${held} 고정: 새 각도가 저장되어야 함`);
+      }
+    }
+  } },
   { group: '규칙', name: '비율 규칙끼리 이어지면 연쇄해서 변한다', run() {
     const { s, p, q, m } = bar();
     const m2 = addNode(s, 40, 30);

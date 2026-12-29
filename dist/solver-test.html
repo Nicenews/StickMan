@@ -137,12 +137,12 @@ header{grid-column:1/-1}
     diverged: 1e7,
     /** 못 박는 시도가 실패한 뒤 다시 시도하기까지 건너뛰는 단계 수 */
     pinnedRest: 4,
-    // ── 우선순위 ──
+    // ── 움직이기 쉬운 정도 ──
     /** 끄는 노드의 역질량. 작을수록 목표를 더 고집한다 */
     dragInverseMass: 0.08,
     /** 선분 쪽이 움직일 때 풀린 슬라이더의 역질량. 작을수록 제자리에 남으려 한다 */
     restingSliderInverseMass: 0.05,
-    /** 제약별 완화값. 작을수록 우선한다: 링크·원 > 슬라이더 > 비율 > 각도(SOL-09) */
+    /** 제약별 완화값. 계산을 안정시키는 값이며, 충돌할 때 약한 규칙이 양보하게 하지는 않는다(SOL-09) */
     compliance: Object.freeze({ length: 1e-10, slider: 1e-8, ratio: 1e-7, angle: 1e-6 })
   });
   var EDIT = Object.freeze({
@@ -554,7 +554,8 @@ header{grid-column:1/-1}
       else if (count >= 2) axisOnly = opposite;
       else if (count === 0) heldCenters.add(c.center);
     }
-    const restingAngles = new Set(scene2.rules.filter((r) => r.type === "angle" && driven.has(r.nodes[0])).map((r) => r.id));
+    const placed = ([first2, vertex, third]) => fixed.has(first2) && [...variableRatios].some((r) => r.center === vertex && (r.first === third || r.third === third));
+    const restingAngles = new Set(scene2.rules.filter((r) => r.type === "angle" && (driven.has(r.nodes[0]) || placed(r.nodes))).map((r) => r.id));
     return {
       fixed,
       ratios,
@@ -2513,6 +2514,28 @@ header{grid-column:1/-1}
       dragTo(s, node(q), { x: 20, y: -30 });
       checkScene(s);
       ok(Math.abs(s.rules.find((r) => r.type === "angle").value - value) > 0.1, "\uBE44\uC728\uC744 \uB530\uB77C \uC6C0\uC9C1\uC778 \uCCAB \uB178\uB4DC\uC758 \uC0C8 \uAC01\uB3C4\uAC00 \uC800\uC7A5\uB418\uC5B4\uC57C \uD568");
+    } },
+    { group: "\uADDC\uCE59", name: "\uAC01\uB3C4\uC758 \uCCAB \uB178\uB4DC\uAC00 \uACE0\uC815\uC774\uC5B4\uB3C4 \uBE44\uC728\uC758 \uB05D\uC744 \uB04C\uBA74 \uC911\uC2EC\uC740 \uC81C\uC790\uB9AC\uB2E4", run() {
+      for (const held of ["\uC5C6\uC74C", "\uC601\uAD6C", "\uC784\uC2DC"]) {
+        for (const pull of ["first", "third"]) {
+          const { s, p, m, q } = bar();
+          const leg = addNode(s, 0, 40);
+          addLink(s, m, leg);
+          ok(addRule(s, "angle", [leg, m, q]).ok, "\uAC01\uB3C4 \uADDC\uCE59 \uCD94\uAC00");
+          if (held === "\uC601\uAD6C") at(s, leg).fixed = true;
+          const value = () => s.rules.find((r) => r.type === "angle").value;
+          const before = value();
+          const id = pull === "first" ? p : q;
+          const x = Math.sign(at(s, id).x) * 15;
+          const result = dragTo(s, node(id), { x, y: 15 }, { tempFixed: held === "\uC784\uC2DC" ? [leg] : [] });
+          checkScene(s);
+          ok(result.reached, `${held} \uACE0\uC815: \uBAA9\uD45C\uC5D0 \uB3C4\uB2EC\uD574\uC57C \uD568`);
+          close(at(s, m).x, 0, `${held} \uACE0\uC815: \uC911\uC2EC x`);
+          close(at(s, m).y, 0, `${held} \uACE0\uC815: \uC911\uC2EC y`);
+          if (held === "\uC5C6\uC74C") close(value(), before, "\uCCAB \uB178\uB4DC\uAC00 \uB3CC\uC544 \uC0AC\uC774\uAC01\uC744 \uC9C0\uCF1C\uC57C \uD568", 1e-3);
+          else ok(Math.abs(value() - before) > 0.1, `${held} \uACE0\uC815: \uC0C8 \uAC01\uB3C4\uAC00 \uC800\uC7A5\uB418\uC5B4\uC57C \uD568`);
+        }
+      }
     } },
     { group: "\uADDC\uCE59", name: "\uBE44\uC728 \uADDC\uCE59\uB07C\uB9AC \uC774\uC5B4\uC9C0\uBA74 \uC5F0\uC1C4\uD574\uC11C \uBCC0\uD55C\uB2E4", run() {
       const { s, p, q, m } = bar();
