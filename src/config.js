@@ -52,12 +52,12 @@ export const SOLVER = Object.freeze({
   /** 못 박는 시도가 실패한 뒤 다시 시도하기까지 건너뛰는 단계 수 */
   pinnedRest: 4,
 
-  // ── 우선순위 ──
+  // ── 움직이기 쉬운 정도 ──
   /** 끄는 노드의 역질량. 작을수록 목표를 더 고집한다 */
   dragInverseMass: 0.08,
   /** 선분 쪽이 움직일 때 풀린 슬라이더의 역질량. 작을수록 제자리에 남으려 한다 */
   restingSliderInverseMass: 0.05,
-  /** 제약별 완화값. 작을수록 우선한다: 링크·원 > 슬라이더 > 비율 > 각도(SOL-09) */
+  /** 제약별 완화값. 계산을 안정시키는 값이며, 충돌할 때 약한 규칙이 양보하게 하지는 않는다(SOL-09) */
   compliance: Object.freeze({ length: 1e-10, slider: 1e-8, ratio: 1e-7, angle: 1e-6 }),
 });
 

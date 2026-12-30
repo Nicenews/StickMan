@@ -20,7 +20,7 @@
  * @property {Map<number,'vertical'|'horizontal'>} varyingCircles 길이 변경으로 지름이 변하는 원과 그 축
  * @property {number|null} axisOnly 현재 축으로만 늘고 주는 원에서 끄는 노드의 반대편 노드(SOL-28)
  * @property {Set<number>} heldCenters 제자리에 두려는 원의 중심(SOL-07)
- * @property {Set<number>} restingAngles 놓을 때까지 쉬는 각도 규칙(SOL-21)
+ * @property {Set<number>} restingAngles 놓을 때까지 쉬는 각도 규칙(SOL-21, SOL-24)
  * @property {boolean} noUpper 최대 길이 제한이 없는지
  *
  * Variant: 한 가지 푸는 방법. 앞에 있는 것부터 시도한다.
@@ -177,7 +177,11 @@ export function classify(scene, request) {
   }
 
   // SOL-21: 첫 노드가 직접 또는 비율 규칙을 따라 움직이는 각도 규칙은 놓을 때까지 쉰다.
-  const restingAngles = new Set(scene.rules.filter((r) => r.type === 'angle' && driven.has(r.nodes[0])).map((r) => r.id));
+  // SOL-24: 첫 노드가 고정이면 비율 규칙이 정한 셋째 노드에 맞춰 돌 수 없다. 그대로 두면 중심이 밀리므로 함께 쉰다.
+  const placed = ([first, vertex, third]) => fixed.has(first)
+    && [...variableRatios].some((r) => r.center === vertex && (r.first === third || r.third === third));
+  const restingAngles = new Set(scene.rules
+    .filter((r) => r.type === 'angle' && (driven.has(r.nodes[0]) || placed(r.nodes))).map((r) => r.id));
 
   return {
     fixed, ratios, variableRatios, variableLinks, freeLinks, varyingCircles, axisOnly, heldCenters, restingAngles,
