@@ -7,7 +7,7 @@
  * @typedef {{ok:boolean, message:string, item:Item|null}} Outcome
  *   ok가 false면 message는 거부한 이유다. item은 명령 뒤에 고를 요소다.
  */
-import { EDIT } from '../config.js';
+import { EDIT, SOLVER } from '../config.js';
 import {
   addCircle, addFace, addLink, addNode, cloneScene, findItem, findLink, getNode, listOf, topZ,
 } from './model.js';
@@ -149,6 +149,7 @@ export function connect(scene, first, second) {
   for (const r of scene.rules) r.nodes = /** @type {[number,number,number]} */ (r.nodes.map(swap));
   scene.nodes = scene.nodes.filter((n) => n !== drop);
   dropRepeats(scene);
+  matchRatios(scene);
   const loose = dropThinFaces(scene);
   const note = sweep(scene, loose);
   if (!scene.nodes.includes(keep)) return refuse('연결하면 남는 요소가 없습니다');
@@ -169,6 +170,15 @@ function dropRepeats(scene) {
   scene.rules = scene.rules.filter((r) => rules.has(r));
 }
 
+/** 비율 규칙의 값을 링크 길이에 맞춘다. 링크가 합쳐지거나 길이가 바뀌면 비율도 달라진다. */
+function matchRatios(scene) {
+  for (const r of scene.rules) {
+    if (r.type !== 'ratio') continue;
+    const [a, b, c] = r.nodes;
+    r.value = findLink(scene, b, c).length / findLink(scene, a, b).length;
+  }
+}
+
 /** 조금 어긋나게 겹친 만큼 길이와 규칙에 맞춰 자리를 잡는다. @returns {string} 맞출 수 없는 이유 */
 function fitTogether(scene, id) {
   for (const hold of [[id], []]) {
@@ -182,14 +192,10 @@ function fitTogether(scene, id) {
   const trial = cloneScene(scene);
   for (const l of trial.links) {
     if (l.a !== id && l.b !== id) continue;
-    l.length = gap(getNode(trial, l.a), getNode(trial, l.b));
+    l.length = Math.max(SOLVER.minLength, gap(getNode(trial, l.a), getNode(trial, l.b)));
     l.maxLength = Math.max(l.maxLength, l.length);
   }
-  for (const r of trial.rules) {
-    if (r.type !== 'ratio' || !r.nodes.includes(id)) continue;
-    const [a, b, c] = r.nodes;
-    r.value = findLink(trial, b, c).length / findLink(trial, a, b).length;
-  }
+  matchRatios(trial);
   const positions = settle(trial, [id], [id]);
   if (!positions) return '이 자리에서는 길이와 규칙을 맞출 수 없습니다. 노드를 더 가까이 겹쳐 주세요';
   scene.links = trial.links;

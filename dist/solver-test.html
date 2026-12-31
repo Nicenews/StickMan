@@ -501,27 +501,28 @@ header{grid-column:1/-1}
     });
     const variableRatios = /* @__PURE__ */ new Set();
     const driven = /* @__PURE__ */ new Set();
+    const variableLinks = /* @__PURE__ */ new Set();
     if (item.kind === "node") {
       const queue = [item.id];
+      const vary = (r, follower) => {
+        variableRatios.add(r);
+        for (const l of [r.linkA, r.linkB]) if (l) variableLinks.add(l.id);
+        queue.push(follower);
+      };
       while (queue.length) {
         const id = queue.pop();
         driven.add(id);
         for (const r of ratios) {
-          if (variableRatios.has(r) || r.first !== id && r.third !== id) continue;
-          variableRatios.add(r);
-          queue.push(r.first === id ? r.third : r.first);
+          if (!variableRatios.has(r) && (r.first === id || r.third === id)) vary(r, r.first === id ? r.third : r.first);
+        }
+        for (const r of ratios) {
+          if (variableRatios.has(r)) continue;
+          if (variableLinks.has(r.linkA?.id)) vary(r, r.third);
+          else if (variableLinks.has(r.linkB?.id)) vary(r, r.first);
         }
       }
     }
-    const variableLinks = /* @__PURE__ */ new Set();
-    const ratioLinks = /* @__PURE__ */ new Set();
-    for (const r of ratios) {
-      for (const l of [r.linkA, r.linkB]) {
-        if (!l) continue;
-        ratioLinks.add(l.id);
-        if (variableRatios.has(r)) variableLinks.add(l.id);
-      }
-    }
+    const ratioLinks = new Set(ratios.flatMap((r) => [r.linkA?.id, r.linkB?.id]));
     const freeLinks = /* @__PURE__ */ new Set();
     const varyingCircles = /* @__PURE__ */ new Map();
     if (lengthChange2) {
@@ -561,6 +562,7 @@ header{grid-column:1/-1}
       ratios,
       variableRatios,
       variableLinks,
+      driven,
       freeLinks,
       varyingCircles,
       axisOnly,
@@ -664,7 +666,7 @@ header{grid-column:1/-1}
     const rank = new Map(order.map((i, r) => [i, r]));
     const arrange = (list) => list.map((c) => ({ c, first: Math.min(...c.nodes.map((i) => rank.get(i) ?? Infinity)) })).filter((e) => e.first < Infinity).sort((p, q) => p.first - q.first).map((e) => e.c);
     const pins = new Set([...plan.heldCenters].map(at2));
-    for (const r of plan.variableRatios) if (!dragged.includes(at2(r.center))) pins.add(at2(r.center));
+    for (const r of plan.variableRatios) if (!plan.driven.has(r.center)) pins.add(at2(r.center));
     const variants = [];
     const addVariants = (constraints) => {
       if (pins.size) variants.push({ constraints, pins });
@@ -2549,6 +2551,19 @@ header{grid-column:1/-1}
       close(at(s, m).x, 0, "\uCCAB \uC911\uC2EC x");
       close(at(s, m2).y, 30, "\uB458\uC9F8 \uC911\uC2EC y");
       close(at(s, q).y, 6, "\uB530\uB77C\uC628 \uB05D y");
+    } },
+    { group: "\uADDC\uCE59", name: "\uBE44\uC728 \uADDC\uCE59\uB07C\uB9AC \uB9C1\uD06C\uB97C \uD568\uAED8 \uC4F0\uBA74 \uC774\uC5B4\uC9C4 \uB9C1\uD06C\uB3C4 \uAC19\uC740 \uBE44\uC728\uB85C \uBCC0\uD55C\uB2E4", run() {
+      for (const [pick, x] of [["elbowR", 20], ["elbowL", -20], ["handL", -50]]) {
+        const { scene: s, names: n } = stickman();
+        ok(addRule(s, "ratio", [n.shoulder, n.elbowL, n.handL]).ok, "\uB458\uC9F8 \uBE44\uC728 \uADDC\uCE59 \uCD94\uAC00");
+        const center = { ...at(s, n.shoulder) };
+        const value = s.rules.at(-1).value;
+        const result = dragTo(s, node(at(s, n[pick]).id), { x, y: 16 });
+        ok(result.ok && result.reached, `${pick}: \uBAA9\uD45C\uC5D0 \uB2FF\uC544\uC57C \uD568`);
+        checkScene(s);
+        close(findLink(s, n.elbowL, n.handL).length, value * findLink(s, n.shoulder, n.elbowL).length, `${pick}: \uC774\uC5B4\uC9C4 \uB9C1\uD06C \uAE38\uC774`);
+        if (pick !== "handL") close(Math.hypot(at(s, n.shoulder).x - center.x, at(s, n.shoulder).y - center.y), 0, `${pick}: \uC911\uC2EC \uC774\uB3D9`);
+      }
     } },
     { group: "\uADDC\uCE59", name: "\uCD94\uAC00\uD560 \uB54C \uC798\uBABB\uB41C \uC120\uD0DD\uC744 \uAC70\uBD80\uD55C\uB2E4", run() {
       const { s, p, m, q } = bar();

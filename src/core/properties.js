@@ -22,13 +22,16 @@ export function setNodePosition(scene, id, x, y, mode) {
 function linkedByRatio(scene, link) {
   const links = new Set([link]);
   const centers = new Set();
+  const seen = new Set();
   const ratios = scene.rules.filter((r) => r.type === 'ratio')
     .map(({ nodes: [a, b, c] }) => ({ center: b, pair: [findLink(scene, a, b), findLink(scene, b, c)] }));
   for (let grew = true; grew;) {
     grew = false;
-    for (const { center, pair } of ratios) {
-      if (centers.has(center) || !pair.some((l) => links.has(l))) continue;
+    for (const ratio of ratios) {
+      const { center, pair } = ratio;
+      if (seen.has(ratio) || !pair.some((l) => links.has(l))) continue;
       pair.forEach((l) => l && links.add(l));
+      seen.add(ratio);
       centers.add(center);
       grew = true;
     }

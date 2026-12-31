@@ -669,6 +669,19 @@ export const CASES = [
     close(at(s, m2).y, 30, '둘째 중심 y');
     close(at(s, q).y, 6, '따라온 끝 y');
   } },
+  { group: '규칙', name: '비율 규칙끼리 링크를 함께 쓰면 이어진 링크도 같은 비율로 변한다', run() {
+    for (const [pick, x] of [['elbowR', 20], ['elbowL', -20], ['handL', -50]]) {
+      const { scene: s, names: n } = stickman();
+      ok(addRule(s, 'ratio', [n.shoulder, n.elbowL, n.handL]).ok, '둘째 비율 규칙 추가');
+      const center = { ...at(s, n.shoulder) };
+      const value = s.rules.at(-1).value;
+      const result = dragTo(s, node(at(s, n[pick]).id), { x, y: 16 });
+      ok(result.ok && result.reached, `${pick}: 목표에 닿아야 함`);
+      checkScene(s);
+      close(findLink(s, n.elbowL, n.handL).length, value * findLink(s, n.shoulder, n.elbowL).length, `${pick}: 이어진 링크 길이`);
+      if (pick !== 'handL') close(Math.hypot(at(s, n.shoulder).x - center.x, at(s, n.shoulder).y - center.y), 0, `${pick}: 중심 이동`);
+    }
+  } },
   { group: '규칙', name: '추가할 때 잘못된 선택을 거부한다', run() {
     const { s, p, m, q } = bar();
     const n = addNode(s, 0, 50);

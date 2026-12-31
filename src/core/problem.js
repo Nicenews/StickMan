@@ -16,6 +16,7 @@
  * @property {Ratio[]} ratios 모든 비율 규칙
  * @property {Set<Ratio>} variableRatios 길이가 변하는 비율 규칙(SOL-19)
  * @property {Set<number>} variableLinks 그 규칙의 링크
+ * @property {Set<number>} driven 끄는 노드와, 비율 규칙을 타고 따라오는 끝 노드
  * @property {Set<number>} freeLinks 길이 변경으로 늘고 주는 링크(SOL-20)
  * @property {Map<number,'vertical'|'horizontal'>} varyingCircles 길이 변경으로 지름이 변하는 원과 그 축
  * @property {number|null} axisOnly 현재 축으로만 늘고 주는 원에서 끄는 노드의 반대편 노드(SOL-28)
@@ -116,27 +117,29 @@ export function classify(scene, request) {
   // SOL-19, SOL-22: 비율 규칙의 끝을 직접 끌면 길이가 변하고, 따라오는 끝을 통해 다음 규칙으로 이어진다.
   const variableRatios = new Set();
   const driven = new Set();
+  // 길이가 변하는 링크를 다른 비율 규칙이 함께 쓰면, 그 규칙도 비율을 지키도록 반대쪽 길이가 함께 변한다.
+  const variableLinks = new Set();
   if (item.kind === 'node') {
     const queue = [item.id];
+    const vary = (r, follower) => {
+      variableRatios.add(r);
+      for (const l of [r.linkA, r.linkB]) if (l) variableLinks.add(l.id);
+      queue.push(follower);
+    };
     while (queue.length) {
       const id = queue.pop();
       driven.add(id);
       for (const r of ratios) {
-        if (variableRatios.has(r) || (r.first !== id && r.third !== id)) continue;
-        variableRatios.add(r);
-        queue.push(r.first === id ? r.third : r.first);
+        if (!variableRatios.has(r) && (r.first === id || r.third === id)) vary(r, r.first === id ? r.third : r.first);
+      }
+      for (const r of ratios) {
+        if (variableRatios.has(r)) continue;
+        if (variableLinks.has(r.linkA?.id)) vary(r, r.third);
+        else if (variableLinks.has(r.linkB?.id)) vary(r, r.first);
       }
     }
   }
-  const variableLinks = new Set();
-  const ratioLinks = new Set();
-  for (const r of ratios) {
-    for (const l of [r.linkA, r.linkB]) {
-      if (!l) continue;
-      ratioLinks.add(l.id);
-      if (variableRatios.has(r)) variableLinks.add(l.id);
-    }
-  }
+  const ratioLinks = new Set(ratios.flatMap((r) => [r.linkA?.id, r.linkB?.id]));
 
   // SOL-20: 길이 변경 때는 끄는 노드의 링크만(원 노드는 그 원만) 변한다. 비율 중심의 두 링크는 유지한다(SOL-23).
   const freeLinks = new Set();
@@ -184,7 +187,7 @@ export function classify(scene, request) {
     .filter((r) => r.type === 'angle' && (driven.has(r.nodes[0]) || placed(r.nodes))).map((r) => r.id));
 
   return {
-    fixed, ratios, variableRatios, variableLinks, freeLinks, varyingCircles, axisOnly, heldCenters, restingAngles,
+    fixed, ratios, variableRatios, variableLinks, driven, freeLinks, varyingCircles, axisOnly, heldCenters, restingAngles,
     noUpper: editMode && lengthChange,
   };
 }
@@ -314,8 +317,9 @@ export function compile(scene, request) {
     .map((e) => e.c);
 
   // 비율 규칙의 중심과 크기가 변하는 원의 중심은 먼저 제자리에 묶고 푼다(SOL-07, SOL-22).
+  // 다른 비율 규칙의 끝으로서 끌려가는 중심은 묶지 않는다.
   const pins = new Set([...plan.heldCenters].map(at));
-  for (const r of plan.variableRatios) if (!dragged.includes(at(r.center))) pins.add(at(r.center));
+  for (const r of plan.variableRatios) if (!plan.driven.has(r.center)) pins.add(at(r.center));
 
   /** @type {Variant[]} */
   const variants = [];

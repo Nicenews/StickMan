@@ -419,27 +419,28 @@
     });
     const variableRatios = /* @__PURE__ */ new Set();
     const driven = /* @__PURE__ */ new Set();
+    const variableLinks = /* @__PURE__ */ new Set();
     if (item.kind === "node") {
       const queue = [item.id];
+      const vary = (r, follower) => {
+        variableRatios.add(r);
+        for (const l of [r.linkA, r.linkB]) if (l) variableLinks.add(l.id);
+        queue.push(follower);
+      };
       while (queue.length) {
         const id = queue.pop();
         driven.add(id);
         for (const r of ratios) {
-          if (variableRatios.has(r) || r.first !== id && r.third !== id) continue;
-          variableRatios.add(r);
-          queue.push(r.first === id ? r.third : r.first);
+          if (!variableRatios.has(r) && (r.first === id || r.third === id)) vary(r, r.first === id ? r.third : r.first);
+        }
+        for (const r of ratios) {
+          if (variableRatios.has(r)) continue;
+          if (variableLinks.has(r.linkA?.id)) vary(r, r.third);
+          else if (variableLinks.has(r.linkB?.id)) vary(r, r.first);
         }
       }
     }
-    const variableLinks = /* @__PURE__ */ new Set();
-    const ratioLinks = /* @__PURE__ */ new Set();
-    for (const r of ratios) {
-      for (const l of [r.linkA, r.linkB]) {
-        if (!l) continue;
-        ratioLinks.add(l.id);
-        if (variableRatios.has(r)) variableLinks.add(l.id);
-      }
-    }
+    const ratioLinks = new Set(ratios.flatMap((r) => [r.linkA?.id, r.linkB?.id]));
     const freeLinks = /* @__PURE__ */ new Set();
     const varyingCircles = /* @__PURE__ */ new Map();
     if (lengthChange) {
@@ -479,6 +480,7 @@
       ratios,
       variableRatios,
       variableLinks,
+      driven,
       freeLinks,
       varyingCircles,
       axisOnly,
@@ -582,7 +584,7 @@
     const rank = new Map(order.map((i, r) => [i, r]));
     const arrange = (list3) => list3.map((c) => ({ c, first: Math.min(...c.nodes.map((i) => rank.get(i) ?? Infinity)) })).filter((e) => e.first < Infinity).sort((p, q) => p.first - q.first).map((e) => e.c);
     const pins = new Set([...plan.heldCenters].map(at));
-    for (const r of plan.variableRatios) if (!dragged.includes(at(r.center))) pins.add(at(r.center));
+    for (const r of plan.variableRatios) if (!plan.driven.has(r.center)) pins.add(at(r.center));
     const variants = [];
     const addVariants = (constraints) => {
       if (pins.size) variants.push({ constraints, pins });
@@ -1335,6 +1337,7 @@
     r.nodes.map(swap);
     scene.nodes = scene.nodes.filter((n) => n !== drop);
     dropRepeats(scene);
+    matchRatios(scene);
     const loose = dropThinFaces(scene);
     const note = sweep(scene, loose);
     if (!scene.nodes.includes(keep)) return refuse("\uC5F0\uACB0\uD558\uBA74 \uB0A8\uB294 \uC694\uC18C\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4");
@@ -1351,6 +1354,13 @@
     scene.links = scene.links.filter((l) => links.has(l));
     scene.rules = scene.rules.filter((r) => rules.has(r));
   }
+  function matchRatios(scene) {
+    for (const r of scene.rules) {
+      if (r.type !== "ratio") continue;
+      const [a, b, c] = r.nodes;
+      r.value = findLink(scene, b, c).length / findLink(scene, a, b).length;
+    }
+  }
   function fitTogether(scene, id) {
     for (const hold of [[id], []]) {
       const positions2 = settle(scene, [id], hold);
@@ -1362,14 +1372,10 @@
     const trial = cloneScene(scene);
     for (const l of trial.links) {
       if (l.a !== id && l.b !== id) continue;
-      l.length = gap(getNode(trial, l.a), getNode(trial, l.b));
+      l.length = Math.max(SOLVER.minLength, gap(getNode(trial, l.a), getNode(trial, l.b)));
       l.maxLength = Math.max(l.maxLength, l.length);
     }
-    for (const r of trial.rules) {
-      if (r.type !== "ratio" || !r.nodes.includes(id)) continue;
-      const [a, b, c] = r.nodes;
-      r.value = findLink(trial, b, c).length / findLink(trial, a, b).length;
-    }
+    matchRatios(trial);
     const positions = settle(trial, [id], [id]);
     if (!positions) return "\uC774 \uC790\uB9AC\uC5D0\uC11C\uB294 \uAE38\uC774\uC640 \uADDC\uCE59\uC744 \uB9DE\uCD9C \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uB178\uB4DC\uB97C \uB354 \uAC00\uAE4C\uC774 \uACB9\uCCD0 \uC8FC\uC138\uC694";
     scene.links = trial.links;
@@ -1435,12 +1441,15 @@
   function linkedByRatio(scene, link) {
     const links = /* @__PURE__ */ new Set([link]);
     const centers = /* @__PURE__ */ new Set();
+    const seen = /* @__PURE__ */ new Set();
     const ratios = scene.rules.filter((r) => r.type === "ratio").map(({ nodes: [a, b, c] }) => ({ center: b, pair: [findLink(scene, a, b), findLink(scene, b, c)] }));
     for (let grew = true; grew; ) {
       grew = false;
-      for (const { center, pair } of ratios) {
-        if (centers.has(center) || !pair.some((l) => links.has(l))) continue;
+      for (const ratio of ratios) {
+        const { center, pair } = ratio;
+        if (seen.has(ratio) || !pair.some((l) => links.has(l))) continue;
         pair.forEach((l) => l && links.add(l));
+        seen.add(ratio);
         centers.add(center);
         grew = true;
       }
@@ -2901,7 +2910,7 @@
   };
 
   // src/main.js
-  var VERSION2 = "1.3";
+  var VERSION2 = "1.4";
   var $ = (id) => document.getElementById(id);
   var HINT = "\uB178\uB4DC, \uB9C1\uD06C, \uC6D0, \uBA74\uC744 \uB04C\uC5B4 \uC6C0\uC9C1\uC774\uC138\uC694. \uB178\uB4DC\uB97C \uB450 \uBC88 \uB204\uB974\uBA74 \uACE0\uC815\uB429\uB2C8\uB2E4";
   var editor = new Editor(stickman().scene);

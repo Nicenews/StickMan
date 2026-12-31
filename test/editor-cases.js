@@ -213,6 +213,30 @@ export const CASES = [
     checkScene(e.scene);
     ok(parse(e.serialize()).ok, '저장한 파일을 열 수 있어야 함');
   } },
+  { group: '연결', name: '겹친 링크를 하나로 합치면 비율 규칙도 남은 링크의 길이를 따른다', run() {
+    const s = createScene();
+    const [p, m, q, t] = [addNode(s, 0, 0), addNode(s, 50, 0), addNode(s, 100, 0), addNode(s, 110, 0)];
+    addLink(s, m, t);
+    addLink(s, p, m);
+    addLink(s, m, q);
+    const { e } = open(s);
+    ok(e.addRule('ratio', [p, m, q]).ok, '비율 규칙');
+    ok(e.connect(q, t).ok, '연결되어야 함');
+    close(e.scene.rules[0].value, 60 / 50, '새 비율');
+    checkScene(e.scene);
+    ok(parse(e.serialize()).ok, '저장한 파일을 열 수 있어야 함');
+  } },
+  { group: '연결', name: '링크가 1px보다 짧아지는 연결은 거부한다', run() {
+    const s = createScene();
+    const [a, b] = [addNode(s, 0, 0, { fixed: true }), addNode(s, 50, 0)];
+    addLink(s, a, b);
+    const [c, d] = [addNode(s, 0.2, 0, { fixed: true }), addNode(s, 0.2, 50)];
+    addLink(s, c, d);
+    const { e } = open(s);
+    const before = e.serialize();
+    ok(!e.connect(b, c).ok, '거부해야 함');
+    ok(e.serialize() === before, '장면을 그대로 두어야 함');
+  } },
 
   // ── 삭제 ───────────────────────────────────────────────
   { group: '삭제', name: '링크를 지우면 안 쓰이는 노드와 걸린 규칙만 함께 지운다', run() {
@@ -302,6 +326,17 @@ export const CASES = [
     close(gap(e, n.shoulder, n.elbowL), 51, '넣은 길이');
     close(gap(e, n.shoulder, n.elbowR), 51, '반대쪽 길이');
     close(Math.hypot(at(e, n.shoulder).x - center.x, at(e, n.shoulder).y - center.y), 0, '중심 이동');
+    checkScene(e.scene);
+  } },
+  { group: '속성', name: '같은 중심의 비율 규칙이 링크를 함께 쓰면 길이를 넣을 때 모두 같은 비율로 바뀐다', run() {
+    const s = createScene();
+    const [p, m, q, u] = [addNode(s, -50, 0), addNode(s, 0, 0), addNode(s, 50, 0), addNode(s, -80, 0)];
+    for (const n of [p, q, u]) addLink(s, m, n);
+    const { e } = open(s);
+    ok(e.addRule('ratio', [p, m, q]).ok && e.addRule('ratio', [q, m, u]).ok, '비율 규칙 2개');
+    ok(e.setLinkLength(findLink(e.scene, m, p).id, 40).ok, '길이 바꾸기');
+    close(findLink(e.scene, m, q).length, 40, '첫 규칙의 반대쪽');
+    close(findLink(e.scene, m, u).length, 64, '둘째 규칙의 반대쪽');
     checkScene(e.scene);
   } },
   { group: '속성', name: '트러스처럼 단단한 구조에서도 넣은 링크만 길이가 바뀐다', run() {
@@ -537,6 +572,21 @@ export const CASES = [
     ok(other.serialize() === text, '모두 같아야 함');
     ok(!other.modified && !other.history.canUndo, '연 직후에는 바뀐 것이 없어야 함');
     checkScene(other.scene);
+  } },
+  { group: '파일', name: '링크를 함께 쓰는 비율 규칙이 있어도 끈 뒤 저장한 파일이 열린다', run() {
+    const { scene, names: n } = stickman();
+    const { e } = open(scene);
+    ok(e.addRule('ratio', [n.shoulder, n.elbowL, n.handL]).ok, '비율 규칙 추가');
+    const rand = random(SEED);
+    const nodes = visible(e);
+    drag(e, { kind: 'node', id: n.elbowR }, -2, 0);
+    for (let i = 0; i < 60; i++) {
+      const result = parse(e.serialize());
+      ok(result.ok, `${i}번째 끌기 뒤 열리지 않음: ${result.reason}`);
+      checkScene(e.scene);
+      e.setLengthChange(rand() < 0.3);
+      drag(e, { kind: 'node', id: nodes[Math.floor(rand() * nodes.length)] }, (rand() - 0.5) * 80, (rand() - 0.5) * 80);
+    }
   } },
   { group: '파일', name: '잘못된 파일은 이유를 알리고 현재 객체를 지킨다', run() {
     const { e, messages } = open(stickman().scene);

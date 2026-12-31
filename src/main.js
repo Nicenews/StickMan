@@ -9,7 +9,7 @@ import { fileName, keepAcrossReload, saveFile } from './ui/host.js';
 import { elementList, markedNodes, propertyPanel, ruleList } from './ui/panels.js';
 import { View } from './view/view.js';
 
-export const VERSION = '1.3';
+export const VERSION = '1.4';
 
 const $ = (id) => document.getElementById(id);
 const HINT = '노드, 링크, 원, 면을 끌어 움직이세요. 노드를 두 번 누르면 고정됩니다';
