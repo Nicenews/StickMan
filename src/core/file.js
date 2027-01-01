@@ -17,16 +17,17 @@ export function serialize(scene) {
   return JSON.stringify({ format: FORMAT, version: VERSION, name, baseNode, nextId, nodes, links, circles, faces, rules }, null, 1);
 }
 
-class Invalid extends Error {}
-const fail = (message) => { throw new Invalid(message); };
-const LIMIT = 1e6;
+/** 파일이 잘못된 이유를 알리는 오류 */
+export class Invalid extends Error {}
+export const fail = (message) => { throw new Invalid(message); };
+export const LIMIT = 1e6;
 
-const number = (v, what, min = -LIMIT, max = LIMIT) =>
+export const number = (v, what, min = -LIMIT, max = LIMIT) =>
   (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : fail(`${what} 값이 올바르지 않습니다`));
-const flag = (v, what) => (typeof v === 'boolean' ? v : fail(`${what} 값이 올바르지 않습니다`));
-const choice = (v, all, what) => (all.includes(v) ? v : fail(`${what} 값이 올바르지 않습니다`));
+export const flag = (v, what) => (typeof v === 'boolean' ? v : fail(`${what} 값이 올바르지 않습니다`));
+export const choice = (v, all, what) => (all.includes(v) ? v : fail(`${what} 값이 올바르지 않습니다`));
 const style = (kind, key, v, what) => (STYLES[kind][key](v) ? v : fail(`${what} 값이 올바르지 않습니다`));
-const list = (v, what) => (Array.isArray(v) ? v : fail(`${what} 목록이 없습니다`));
+export const list = (v, what) => (Array.isArray(v) ? v : fail(`${what} 목록이 없습니다`));
 
 /**
  * 파일 내용을 검사해 장면으로 바꾼다.

@@ -1,5 +1,8 @@
 # StickMan
 
+- 객체 에디터 `index.html`: 스틱맨과 구조물을 만든다.
+- 애니메이터 `animator.html`: 만든 객체를 여러 개 놓고 레이어와 포즈를 다룬다(명세서 11장, 1단계).
+
 Stman3 객체 에디터: [요구사항명세서 v8](docs/requirements.md)을 구현한 2D 객체 에디터다.
 
 ## 실행
@@ -26,10 +29,16 @@ Stman3 객체 에디터: [요구사항명세서 v8](docs/requirements.md)을 구
 | `src/core/solver.js`, `problem.js`, `motion.js`, `constraints.js`, `linear.js`, `drag.js` | 솔버와 끌기 |
 | `src/view/view.js` | 캔버스 그리기, 좌표 변환, 확대·이동, 집기 판정 |
 | `src/input/pointer.js` | 마우스·터치·펜 입력 |
+| `src/anim/project.js` | 애니메이션 프로젝트의 형태, 좌표 변환, 포즈 |
+| `src/anim/commands.js` | 레이어와 오브젝트 편집 명령 |
+| `src/anim/animator.js` | 애니메이터의 선택, 끌기, 되돌리기, 이벤트 |
+| `src/anim/project-file.js` | 프로젝트 파일의 저장과 검사 |
+| `src/view/stage-view.js` | 여러 오브젝트와 레이어 그리기, 집기, 배치 손잡이 |
+| `src/animator-main.js`, `src/ui/anim-panels.js`, `animator.html` | 애니메이터 화면 |
 | `src/ui`, `src/main.js`, `index.html` | 버튼, 패널, 파일 열기·저장, 단축키 |
 | `test` | 자동 검사. `SEED=5 npm test`처럼 무작위 편집의 씨앗을 바꿀 수 있다 |
 
-`src/core`는 화면을 쓰지 않는다. `src/view`와 `src/input`은 `src/ui`를 모르므로 애니메이터에서 다시 쓸 수 있다.
+`src/core`와 `src/anim`은 화면을 쓰지 않는다. `src/view`와 `src/input`은 `src/ui`를 모르므로 애니메이터에서 다시 쓸 수 있다.
 
 ## 명세서에 없어 정한 것
 

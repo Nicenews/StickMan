@@ -290,6 +290,31 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
     takeoverMs: 250,
     takeoverPx: 8
   });
+  var ANIM = Object.freeze({
+    /** 새 프로젝트의 화면 크기와 초당 프레임 수 */
+    width: 1280,
+    height: 720,
+    fps: 24,
+    minSize: 16,
+    maxSize: 4096,
+    maxFps: 60,
+    historyLimit: 100,
+    /** 오브젝트 크기 배율 */
+    minScale: 0.1,
+    maxScale: 10,
+    /** 복제한 오브젝트를 옮겨 놓는 거리(화면 좌표) */
+    copyShift: 30,
+    /** 배경 이미지: 긴 변의 최대 길이(px)와 저장하는 글자 수의 한도 */
+    imageSide: 1920,
+    imageChars: 12e6,
+    /** 회전·크기 손잡이: 상자에서 떨어진 거리와 잡는 반경(화면 px) */
+    boxMargin: 10,
+    rotateArm: 36,
+    handleMouse: 12,
+    handleTouch: 26,
+    /** 마지막 변경 뒤 자동 저장까지의 시간(ms) */
+    autosaveMs: 800
+  });
 
   // src/core/geometry.js
   var TINY = 1e-12;
@@ -2347,7 +2372,7 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
   };
 
   // src/input/pointer.js
-  var isArea = (item) => item.kind === "face" || item.kind === "circle";
+  var isArea = (item) => item.kind === "face" || item.kind === "circle" || item.kind === "object";
   function listen(canvas, on) {
     const pointers = /* @__PURE__ */ new Map();
     let driver = null;
@@ -2443,7 +2468,7 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
       } else if (driver) {
         if (p.item) on.heldChange(held());
       } else if (e.type === "pointerup" && !p.moved && !p.far && !p.pinched && !p.idle) {
-        const id = p.item?.kind === "node" && !on.picking?.() ? p.item.id : null;
+        const id = p.item?.kind === "node" && !on.picking?.() ? `${p.item.object ?? ""}:${p.item.id}` : null;
         const again = id !== null && lastTap?.id === id && e.timeStamp - lastTap.time <= POINTER.doubleTapMs;
         lastTap = id === null || again ? null : { id, time: e.timeStamp };
         if (again) on.doubleTap(p.item);
@@ -2525,6 +2550,15 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
     rectangle: ["M4 6.500h16v11H4Z"],
     circle4: ["M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "f:M12 3a2 2 0 1 0 .01 0Z", "f:M12 17a2 2 0 1 0 .01 0Z", "f:M5 10a2 2 0 1 0 .01 0Z", "f:M19 10a2 2 0 1 0 .01 0Z"],
     circle2: ["M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z", "f:M12 3a2 2 0 1 0 .01 0Z", "f:M12 17a2 2 0 1 0 .01 0Z"],
+    eye: ["M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z", "f:M12 9a3 3 0 1 0 .01 0Z"],
+    hidden: ["M4 9c2 3 5 4.500 8 4.500S18 12 20 9", "M6 12.500 4.500 15", "M12 13.500V17", "M18 12.500 19.500 15"],
+    lock: ["M6 11h12v9H6Z", "M8.500 11V8a3.500 3.500 0 0 1 7 0v3"],
+    unlock: ["M6 11h12v9H6Z", "M8.500 11V7a3.500 3.500 0 0 1 6.800-1"],
+    up: ["M12 19V5", "M6 11l6-6 6 6"],
+    down: ["M12 5v14", "M6 13l6 6 6-6"],
+    layer: ["M12 4 3 9l9 5 9-5Z", "M3 14l9 5 9-5"],
+    image: ["M4 5h16v14H4Z", "M4 16l5-5 4 4 2-2 5 4", "f:M15.500 7.500a1.500 1.500 0 1 0 .01 0Z"],
+    object: ["M12 3.500a2.500 2.500 0 1 0 .01 0Z", "M12 8.500V15", "M6 11h12", "M12 15l-4 6", "M12 15l4 6"],
     face: ["f:M5 17 8 6l11 3-3 10Z"]
   };
   function icon(name) {
@@ -2564,7 +2598,7 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
     setTimeout(() => URL.revokeObjectURL(url), 1e4);
     return true;
   }
-  var fileName = (name) => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim() || "\uAC1D\uCCB4"}.json`;
+  var fileName = (name, empty = "\uAC1D\uCCB4") => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").trim() || empty}.json`;
   function keepAcrossReload(read2, restore) {
     const hot = window.claude?.hot;
     hot?.snapshot?.(() => ({ object: read2() }));
@@ -2574,9 +2608,58 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
     else if (typeof hot?.data?.object === "string") restore(hot.data.object);
   }
 
+  // src/ui/fields.js
+  var show2 = (n) => String(Math.round(n * 100) / 100);
+  function fields(add) {
+    const field = (label, input) => h("label", { class: "field" }, h("span", {}, label), input);
+    const number2 = (label, get, set, { min, max, step: step2 = 1, unit = "px" } = {}) => {
+      const input = h("input", { type: "number", step: "any", min, max, id: `p-${label.replace(/\s/g, "")}`, autocomplete: "off" });
+      const sync = (force = false) => {
+        if (force || document.activeElement !== input) input.value = show2(get());
+      };
+      input.addEventListener("change", () => {
+        if (input.value.trim() !== "") set(input.valueAsNumber);
+        sync(true);
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") input.blur();
+        if (e.key === "Escape") {
+          sync(true);
+          input.blur();
+        }
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          set(get() + (e.key === "ArrowUp" ? step2 : -step2));
+          sync(true);
+        }
+      });
+      add(sync);
+      return field(label, h("span", { class: "number" }, input, h("i", {}, unit)));
+    };
+    const color = (label, get, set) => {
+      const input = h("input", { type: "color", id: `p-${label.replace(/\s/g, "")}`, onchange: () => set(input.value) });
+      add(() => {
+        if (document.activeElement !== input) input.value = get();
+      });
+      return field(label, input);
+    };
+    const toggle = (label, get, act) => {
+      const button = h("button", { type: "button", onclick: act }, label);
+      add(() => button.setAttribute("aria-pressed", String(get())));
+      return button;
+    };
+    const text = (get) => {
+      const p = h("p", { class: "note" });
+      add(() => {
+        p.textContent = get();
+      });
+      return p;
+    };
+    return { field, number: number2, color, toggle, text };
+  }
+
   // src/ui/panels.js
   var RULES = { angle: "\uAC01\uB3C4", ratio: "\uBE44\uC728", slider: "\uC2AC\uB77C\uC774\uB354" };
-  var show2 = (n) => String(Math.round(n * 100) / 100);
   var same = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
   var nameOf = (kind, e) => ({
     node: () => `\uB178\uB4DC ${e.id}`,
@@ -2629,50 +2712,7 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
   function propertyPanel(box, editor2) {
     let drawn = "";
     let syncs = [];
-    const field = (label, input) => h("label", { class: "field" }, h("span", {}, label), input);
-    const number2 = (label, get, set, { min, max, step: step2 = 1, unit = "px" } = {}) => {
-      const input = h("input", { type: "number", step: "any", min, max, id: `p-${label.replace(/\s/g, "")}`, autocomplete: "off" });
-      const sync = (force = false) => {
-        if (force || document.activeElement !== input) input.value = show2(get());
-      };
-      input.addEventListener("change", () => {
-        if (input.value.trim() !== "") set(input.valueAsNumber);
-        sync(true);
-      });
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") input.blur();
-        if (e.key === "Escape") {
-          sync(true);
-          input.blur();
-        }
-        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-          e.preventDefault();
-          set(get() + (e.key === "ArrowUp" ? step2 : -step2));
-          sync(true);
-        }
-      });
-      syncs.push(sync);
-      return field(label, h("span", { class: "number" }, input, h("i", {}, unit)));
-    };
-    const color = (label, get, set) => {
-      const input = h("input", { type: "color", id: `p-${label.replace(/\s/g, "")}`, onchange: () => set(input.value) });
-      syncs.push(() => {
-        if (document.activeElement !== input) input.value = get();
-      });
-      return field(label, input);
-    };
-    const toggle = (label, get, act) => {
-      const button = h("button", { type: "button", onclick: act }, label);
-      syncs.push(() => button.setAttribute("aria-pressed", String(get())));
-      return button;
-    };
-    const text = (get) => {
-      const p = h("p", { class: "note" });
-      syncs.push(() => {
-        p.textContent = get();
-      });
-      return p;
-    };
+    const { field, number: number2, color, toggle, text } = fields((sync) => syncs.push(sync));
     const builders = {
       node: (item, find) => [
         number2("X", () => find().x, (v) => editor2.setNodePosition(item.id, v, find().y)),
@@ -2896,11 +2936,24 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
       ctx.fillRect(0, 0, this.width, this.height);
       this.drawGrid();
       if (colors.halo) this.drawHalo(scene, at);
-      const draw = { face: this.drawFace, link: this.drawLink, circle: this.drawCircle };
-      for (const { kind, element } of stackOf(scene)) draw[kind].call(this, element, at, isChosen(kind, element.id));
+      this.drawShapes(scene, at, isChosen);
       for (const r of scene.rules) this.drawRule(r, at, isChosen("rule", r.id));
       if (active?.kind === "node" && pull2) this.drawPull(at.get(active.id), pull2);
       if (base && scene.baseNode !== null) this.drawBase(at.get(scene.baseNode));
+      this.drawNodes(scene, at, isChosen, picks, candidate2);
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+      picks.forEach((id, i) => this.drawLabel(at.get(id), `${i + 1}`));
+      for (const id of marked) if (!picks.includes(id)) this.drawLabel(at.get(id), `${id}`);
+    }
+    /** 링크, 원, 면을 겹침 순서대로 그린다. */
+    drawShapes(scene, at, isChosen = () => false) {
+      const draw = { face: this.drawFace, link: this.drawLink, circle: this.drawCircle };
+      for (const { kind, element } of stackOf(scene)) draw[kind].call(this, element, at, isChosen(kind, element.id));
+    }
+    /** 잡을 수 있는 노드. 고정은 빨간색, 슬라이더는 고리로 보인다(UI-03). */
+    drawNodes(scene, at, isChosen, picks = [], candidate2 = null) {
+      const { colors } = this;
       const sliders = new Map(scene.rules.filter((r) => r.type === "slider").map((r) => [r.nodes[0], r]));
       for (const n of scene.nodes) {
         if (n.internal) continue;
@@ -2911,10 +2964,6 @@ dialog button[value=save]{background:var(--accent);border-color:var(--accent);co
         if (slider) this.ring(at.get(n.id), 12, color);
         if (n.id === candidate2) this.ring(at.get(n.id), 17, colors.accent, 3);
       }
-      ctx.font = "600 13px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-      picks.forEach((id, i) => this.drawLabel(at.get(id), `${i + 1}`));
-      for (const id of marked) if (!picks.includes(id)) this.drawLabel(at.get(id), `${id}`);
     }
     drawNode(p, color, radius, fill) {
       const { ctx } = this;

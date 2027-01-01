@@ -152,12 +152,26 @@ export class View {
     ctx.fillRect(0, 0, this.width, this.height);
     this.drawGrid();
     if (colors.halo) this.drawHalo(scene, at);
-    const draw = { face: this.drawFace, link: this.drawLink, circle: this.drawCircle };
-    for (const { kind, element } of stackOf(scene)) draw[kind].call(this, element, at, isChosen(kind, element.id));
+    this.drawShapes(scene, at, isChosen);
     for (const r of scene.rules) this.drawRule(r, at, isChosen('rule', r.id));
     if (active?.kind === 'node' && pull) this.drawPull(at.get(active.id), pull);
     if (base && scene.baseNode !== null) this.drawBase(at.get(scene.baseNode));
+    this.drawNodes(scene, at, isChosen, picks, candidate);
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    picks.forEach((id, i) => this.drawLabel(at.get(id), `${i + 1}`));
+    for (const id of marked) if (!picks.includes(id)) this.drawLabel(at.get(id), `${id}`);
+  }
 
+  /** 링크, 원, 면을 겹침 순서대로 그린다. */
+  drawShapes(scene, at, isChosen = () => false) {
+    const draw = { face: this.drawFace, link: this.drawLink, circle: this.drawCircle };
+    for (const { kind, element } of stackOf(scene)) draw[kind].call(this, element, at, isChosen(kind, element.id));
+  }
+
+  /** 잡을 수 있는 노드. 고정은 빨간색, 슬라이더는 고리로 보인다(UI-03). */
+  drawNodes(scene, at, isChosen, picks = [], candidate = null) {
+    const { colors } = this;
     const sliders = new Map(scene.rules.filter((r) => r.type === 'slider').map((r) => [r.nodes[0], r]));
     for (const n of scene.nodes) {
       if (n.internal) continue;
@@ -168,10 +182,6 @@ export class View {
       if (slider) this.ring(at.get(n.id), 12, color);
       if (n.id === candidate) this.ring(at.get(n.id), 17, colors.accent, 3);
     }
-    ctx.font = '600 13px system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    picks.forEach((id, i) => this.drawLabel(at.get(id), `${i + 1}`));
-    for (const id of marked) if (!picks.includes(id)) this.drawLabel(at.get(id), `${id}`);
   }
 
   drawNode(p, color, radius, fill) {

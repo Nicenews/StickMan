@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 for (const [page, script, out] of [
   ['index.html', 'dist/app.js', 'dist/editor.html'],
+  ['animator.html', 'dist/animator.js', 'dist/animator.html'],
   ['solver-test.html', 'dist/solver-test.js', 'dist/solver-test.html'],
 ]) {
   const code = readFileSync(script, 'utf8').replaceAll('</script', '<\\/script');

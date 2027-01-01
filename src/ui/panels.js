@@ -2,9 +2,9 @@
 import { findItem, getNode } from '../core/model.js';
 import { stackOf } from '../core/elements.js';
 import { h, icon } from './dom.js';
+import { fields, show } from './fields.js';
 
 const RULES = { angle: '각도', ratio: '비율', slider: '슬라이더' };
-const show = (n) => String(Math.round(n * 100) / 100);
 const same = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
 
 const nameOf = (kind, e) => ({
@@ -62,45 +62,7 @@ export function propertyPanel(box, editor) {
   let drawn = '';
   let syncs = [];
 
-  const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
-
-  const number = (label, get, set, { min, max, step = 1, unit = 'px' } = {}) => {
-    const input = h('input', { type: 'number', step: 'any', min, max, id: `p-${label.replace(/\s/g, '')}`, autocomplete: 'off' });
-    const sync = (force = false) => { if (force || document.activeElement !== input) input.value = show(get()); };
-    input.addEventListener('change', () => {
-      if (input.value.trim() !== '') set(input.valueAsNumber);
-      sync(true);
-    });
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') input.blur();
-      if (e.key === 'Escape') { sync(true); input.blur(); }
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        set(get() + (e.key === 'ArrowUp' ? step : -step));
-        sync(true);
-      }
-    });
-    syncs.push(sync);
-    return field(label, h('span', { class: 'number' }, input, h('i', {}, unit)));
-  };
-
-  const color = (label, get, set) => {
-    const input = h('input', { type: 'color', id: `p-${label.replace(/\s/g, '')}`, onchange: () => set(input.value) });
-    syncs.push(() => { if (document.activeElement !== input) input.value = get(); });
-    return field(label, input);
-  };
-
-  const toggle = (label, get, act) => {
-    const button = h('button', { type: 'button', onclick: act }, label);
-    syncs.push(() => button.setAttribute('aria-pressed', String(get())));
-    return button;
-  };
-
-  const text = (get) => {
-    const p = h('p', { class: 'note' });
-    syncs.push(() => { p.textContent = get(); });
-    return p;
-  };
+  const { field, number, color, toggle, text } = fields((sync) => syncs.push(sync));
 
   /** 종류마다 보일 입력칸. find는 되돌리기 뒤에도 지금의 요소를 찾는다. */
   const builders = {

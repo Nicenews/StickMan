@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/run.test.js",
-    "build": "esbuild src/main.js --bundle --outfile=dist/app.js && esbuild src/solver-test.js --bundle --outfile=dist/solver-test.js && node build-page.mjs",
+    "build": "esbuild src/main.js --bundle --outfile=dist/app.js && esbuild src/animator-main.js --bundle --outfile=dist/animator.js && esbuild src/solver-test.js --bundle --outfile=dist/solver-test.js && node build-page.mjs",
     "watch": "esbuild src/main.js --bundle --outfile=dist/app.js --watch"
   },
   "devDependencies": {

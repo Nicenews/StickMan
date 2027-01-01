@@ -2,7 +2,8 @@
  * 마우스·터치·펜 입력을 끌기, 임시 고정, 화면 이동, 확대로 바꾼다.
  * 화면 요소나 장면을 직접 고치지 않고 handlers만 부른다(ARC-05).
  *
- * @typedef {{kind:'node'|'link'|'face'|'circle', id:number}} Item
+ * @typedef {{kind:'node'|'link'|'face'|'circle'|'object'|'handle', id:number|string, object?:number}} Item
+ *   object는 애니메이터에서 요소가 속한 오브젝트다
  * @typedef {{
  *   pick:(p:{x:number,y:number}, touch:boolean)=>Item|null,
  *   dragStart:(item:Item, p:{x:number,y:number}, held:Item[])=>boolean,
@@ -20,7 +21,7 @@
 
 import { POINTER, ZOOM } from '../config.js';
 
-const isArea = (item) => item.kind === 'face' || item.kind === 'circle';
+const isArea = (item) => item.kind === 'face' || item.kind === 'circle' || item.kind === 'object';
 
 /** @param {HTMLCanvasElement} canvas @param {Handlers} on */
 export function listen(canvas, on) {
@@ -121,7 +122,7 @@ export function listen(canvas, on) {
     } else if (driver) {
       if (p.item) on.heldChange(held());
     } else if (e.type === 'pointerup' && !p.moved && !p.far && !p.pinched && !p.idle) {
-      const id = p.item?.kind === 'node' && !on.picking?.() ? p.item.id : null;
+      const id = p.item?.kind === 'node' && !on.picking?.() ? `${p.item.object ?? ''}:${p.item.id}` : null;
       const again = id !== null && lastTap?.id === id && e.timeStamp - lastTap.time <= POINTER.doubleTapMs;
       lastTap = id === null || again ? null : { id, time: e.timeStamp };
       if (again) on.doubleTap(p.item);

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stman3 애니메이터</title>
+<meta name="claude:search" content="스틱맨 애니메이션을 만드는 2D 에디터. 오브젝트를 화면에 여러 개 놓고 관절을 끌어 포즈를 바꾸고, 통째로 옮기고 돌리고 크기를 바꾼다. 배경과 오브젝트 레이어를 겹치고, JSON 프로젝트 파일로 저장하고 연다. 짙은 남색 화면의 stick figure animation editor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{--bottom:clamp(168px,30vh,280px);--app:light-dark(#e9eef4,#151a22);--panel:light-dark(#f7f9fc,#202733);--button:light-dark(#fff,#2d3948);--input:light-dark(#fff,#171e27);--card:light-dark(#eaf0f7,#293442);--ink:light-dark(#1c2430,#e7edf5);--quiet:light-dark(#566475,#a3b1c1);--line:light-dark(#cfd8e3,#3b4859);--accent:light-dark(#1f6fbf,#4c9be8);--on:light-dark(#d5e8fb,#244d75);--red:light-dark(#c9271c,#ff7a70);
+color-scheme:light;margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;background:var(--app);color:var(--ink);font:15px/1.45 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+body[data-ground=dark]{color-scheme:dark}
+button,input,select{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:4px 11px;border:1px solid var(--line);border-radius:6px;background:var(--button);font-weight:600;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;white-space:nowrap}
+@media (hover:hover){button:hover:not(:disabled){border-color:var(--accent)}}
+button[aria-pressed=true]{background:var(--on);border-color:var(--accent)}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg .filled{fill:currentColor;stroke:none}
+@media (pointer:coarse){button,input,select{min-height:42px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-ground="dark">
+<style>
+#top{display:flex;flex-wrap:wrap;gap:6px 14px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+#top>div{display:flex;gap:5px}
+#top>div:nth-child(3){margin-inline:auto}
+#top .icon{padding:4px 8px}
+#zoom{min-width:60px;font-variant-numeric:tabular-nums}
+@media (max-width:899px){#fit span{display:none}}
+@media (max-width:640px){#top{gap:6px 8px;padding:8px}#top>div{gap:4px}#top>div:nth-child(even){margin-left:auto}#top>div:nth-child(3){margin-inline:0}#top button{padding-inline:7px}#zoom{min-width:54px}}
+</style>
+<header id="top">
+  <div>
+    <button type="button" id="toggle-left" aria-controls="left">도구</button>
+    <button type="button" id="undo" class="icon" data-icon="undo" aria-label="되돌리기" title="되돌리기 (Ctrl+Z)"></button>
+    <button type="button" id="redo" class="icon" data-icon="redo" aria-label="다시 실행" title="다시 실행 (Ctrl+Y)"></button>
+  </div>
+  <div>
+    <button type="button" id="zoomout" class="icon" data-icon="minus" aria-label="축소" title="축소"></button>
+    <button type="button" id="zoom" aria-label="100%로 보기" title="100%로 보기">100%</button>
+    <button type="button" id="zoomin" class="icon" data-icon="plus" aria-label="확대" title="확대"></button>
+    <button type="button" id="fit" class="icon" data-icon="fit" aria-label="전체 맞춤" title="전체 맞춤"><span>맞춤</span></button>
+  </div>
+  <div>
+    <button type="button" id="pose" title="관절을 끌어 자세 바꾸기">포즈</button>
+    <button type="button" id="place" title="통째로 옮기고 돌리고 크기 바꾸기">배치</button>
+    <button type="button" id="length" title="길이 변경 (Alt)">길이 변경</button>
+  </div>
+  <div>
+    <button type="button" id="toggle-bottom" aria-controls="bottom">레이어</button>
+    <button type="button" id="toggle-right" aria-controls="right">속성</button>
+  </div>
+</header>
+
+<style>
+#work{position:relative;display:flex;gap:8px;padding:8px;overflow:hidden}
+#stage{flex:1 1 0;width:0;height:100%;display:block;box-shadow:0 0 0 1px var(--line);border-radius:7px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+--stage-ground:#ffffff;--stage-accent:#1f6fbf;--stage-fixed:#d93025;--stage-rule:#f07800}
+.side{flex:none;width:238px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
+#right{width:262px}
+.card{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;padding:0 11px;border-bottom:1px solid var(--line)}
+.head h2{margin:0;font-size:14px;font-weight:600}
+.head small{margin-left:auto;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
+summary.head{cursor:pointer;list-style:none;touch-action:manipulation}
+summary.head::-webkit-details-marker{display:none}
+summary.head::after{content:"";width:7px;height:7px;margin:0 3px;border:solid var(--quiet);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+details[open]>summary.head::after{transform:translateY(-2px) rotate(45deg)}
+details:not([open])>summary.head{border-bottom:0}
+summary.head:focus-visible{outline-offset:-3px}
+.body{padding:8px}
+.side h3{margin:0 0 8px;font-size:17px;line-height:1.25}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.three button,.two button{padding-inline:4px}
+.shape{flex-direction:column;gap:2px;min-height:54px;font-size:14px}
+.shape svg{width:24px;height:24px}
+#save[data-ready=true]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10161e)}
+.danger{color:var(--red)}
+ul{list-style:none;margin:0;padding:0}
+.row{width:100%;justify-content:flex-start;gap:8px;background:none;border-color:transparent;font-weight:400;padding:4px 8px}
+.row svg{width:16px;height:16px;color:var(--quiet)}
+.row small{margin-left:auto;font-size:13px;color:var(--quiet);overflow:hidden;text-overflow:ellipsis}
+.row[aria-pressed=true]{background:var(--on)}
+.row[aria-pressed=true] small,.row[aria-pressed=true] svg{color:inherit}
+.empty,.note{color:var(--quiet);font-size:14px;margin:6px 0}
+.field{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}
+.field input,.field select{width:100%;height:36px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:var(--input);font-size:16px;user-select:text;-webkit-user-select:text}
+.field input[type=color]{padding:3px;cursor:pointer}
+.number{position:relative;display:block}
+.number input{padding-right:30px;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.number input::-webkit-inner-spin-button{appearance:none;margin:0}
+.number i{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--quiet);pointer-events:none}
+#properties button{width:100%;margin-bottom:6px}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:8px}
+@media (pointer:coarse){.field input,.field select{height:42px}summary.head{min-height:42px}}
+@media (max-width:899px){.side{position:absolute;inset-block:0;z-index:2;width:min(280px,82vw);padding:8px;background:var(--app);box-shadow:0 0 24px rgb(0 0 0/.4)}#left{left:0;border-right:1px solid var(--line)}#right{right:0;width:min(290px,84vw);border-left:1px solid var(--line)}}
+#library li{display:flex;gap:4px;margin-bottom:5px}
+#library .row{background:var(--card);border-color:var(--line)}
+#library .drop{padding:4px 10px;color:var(--quiet)}
+#import{width:100%}
+</style>
+<main id="work">
+  <section id="left" class="side" aria-label="도구">
+    <div class="three">
+      <button type="button" id="new" class="shape" data-icon="new">New</button>
+      <button type="button" id="open" class="shape" data-icon="open">Open</button>
+      <button type="button" id="save" class="shape" data-icon="save">Save</button>
+    </div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <input type="file" id="object-file" accept=".json,application/json" hidden>
+    <input type="file" id="image-file" accept="image/png,image/jpeg,image/webp" hidden>
+    <div class="card">
+      <div class="head"><h2>라이브러리</h2><small id="library-count"></small></div>
+      <div class="body">
+        <p class="note">누르면 화면에 놓입니다.</p>
+        <ul id="library"></ul>
+        <button type="button" id="import" title="객체 에디터에서 저장한 파일">객체 파일 불러오기</button>
+      </div>
+    </div>
+  </section>
+  <canvas id="stage" aria-label="애니메이션 화면"></canvas>
+  <section id="right" class="side" aria-label="속성">
+    <div class="card">
+      <div class="head"><h2>속성</h2></div>
+      <div class="body" id="properties"></div>
+    </div>
+  </section>
+</main>
+
+<style>
+#bottom{height:var(--bottom);display:flex;flex-direction:column;background:var(--panel);border-top:1px solid var(--line)}
+#bottom .bar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line)}
+#bottom h2{margin:0 auto 0 0;font-size:14px;font-weight:600}
+#layers{flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 8px;user-select:none;-webkit-user-select:none}
+#layers li{display:flex;align-items:center;gap:4px;padding:2px 0}
+#layers li.layer{border-top:1px solid var(--line)}
+#layers li.layer:first-child{border-top:0}
+#layers li.layer .row{font-weight:600}
+#layers li.object .row{margin-left:22px}
+#layers li[data-off=true] .row{opacity:.5}
+#layers .row{flex:1 1 0;overflow:hidden}
+#layers .row span{overflow:hidden;text-overflow:ellipsis}
+#layers .mini{flex:none;width:38px;padding:4px;background:none;border-color:transparent;color:var(--quiet)}
+#layers .mini[aria-pressed=true]{background:var(--on);color:var(--ink)}
+@media (pointer:coarse){#layers .mini{width:44px}}
+@media (max-width:640px){#layers .row small{display:none}}
+#status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 18px;padding:0 12px 6px;font-size:14px}
+#message{margin:0;flex:1 1 300px;height:1.45em;overflow:hidden}
+#message[data-ok=false]{color:var(--red);font-weight:600}
+#status span{color:var(--quiet);font-variant-numeric:tabular-nums}
+#status div{display:flex;gap:14px}
+@media (max-width:640px){#message{flex-basis:100%;height:2.9em}}
+dialog{width:min(420px,calc(100vw - 32px));border:0;border-radius:12px;padding:22px;background:var(--panel);color:var(--ink);box-shadow:0 12px 48px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(10 14 30/.45)}
+dialog p{margin:0 0 18px;font-size:17px}
+dialog form{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+dialog button[value=save]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10161e)}
+</style>
+<section id="bottom" aria-label="레이어">
+  <div class="bar">
+    <h2>레이어 <small>(위쪽이 앞)</small></h2>
+    <button type="button" id="add-layer" data-icon="layer">오브젝트 레이어</button>
+    <button type="button" id="add-background" data-icon="image">배경</button>
+  </div>
+  <ul id="layers"></ul>
+</section>
+<footer id="status">
+  <p id="message" role="status"></p>
+  <div><span id="counts"></span><span id="version"></span></div>
+</footer>
+<dialog id="confirm" aria-labelledby="confirm-text">
+  <p id="confirm-text"></p>
+  <form method="dialog">
+    <button value="cancel">취소</button>
+    <button value="discard">저장하지 않고 계속</button>
+    <button value="save">저장하고 계속</button>
+  </form>
+</dialog>
+<script src="dist/animator.js"></script>
+</body>
+</html>

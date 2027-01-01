@@ -112,3 +112,30 @@ export const POINTER = Object.freeze({
   takeoverMs: 250,
   takeoverPx: 8,
 });
+
+/** 애니메이터 */
+export const ANIM = Object.freeze({
+  /** 새 프로젝트의 화면 크기와 초당 프레임 수 */
+  width: 1280,
+  height: 720,
+  fps: 24,
+  minSize: 16,
+  maxSize: 4096,
+  maxFps: 60,
+  historyLimit: 100,
+  /** 오브젝트 크기 배율 */
+  minScale: 0.1,
+  maxScale: 10,
+  /** 복제한 오브젝트를 옮겨 놓는 거리(화면 좌표) */
+  copyShift: 30,
+  /** 배경 이미지: 긴 변의 최대 길이(px)와 저장하는 글자 수의 한도 */
+  imageSide: 1920,
+  imageChars: 12e6,
+  /** 회전·크기 손잡이: 상자에서 떨어진 거리와 잡는 반경(화면 px) */
+  boxMargin: 10,
+  rotateArm: 36,
+  handleMouse: 12,
+  handleTouch: 26,
+  /** 마지막 변경 뒤 자동 저장까지의 시간(ms) */
+  autosaveMs: 800,
+});

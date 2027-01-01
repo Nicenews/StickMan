@@ -183,6 +183,31 @@ header{grid-column:1/-1}
     takeoverMs: 250,
     takeoverPx: 8
   });
+  var ANIM = Object.freeze({
+    /** 새 프로젝트의 화면 크기와 초당 프레임 수 */
+    width: 1280,
+    height: 720,
+    fps: 24,
+    minSize: 16,
+    maxSize: 4096,
+    maxFps: 60,
+    historyLimit: 100,
+    /** 오브젝트 크기 배율 */
+    minScale: 0.1,
+    maxScale: 10,
+    /** 복제한 오브젝트를 옮겨 놓는 거리(화면 좌표) */
+    copyShift: 30,
+    /** 배경 이미지: 긴 변의 최대 길이(px)와 저장하는 글자 수의 한도 */
+    imageSide: 1920,
+    imageChars: 12e6,
+    /** 회전·크기 손잡이: 상자에서 떨어진 거리와 잡는 반경(화면 px) */
+    boxMargin: 10,
+    rotateArm: 36,
+    handleMouse: 12,
+    handleTouch: 26,
+    /** 마지막 변경 뒤 자동 저장까지의 시간(ms) */
+    autosaveMs: 800
+  });
 
   // src/core/model.js
   function createScene(name = "") {
@@ -1513,11 +1538,24 @@ header{grid-column:1/-1}
       ctx.fillRect(0, 0, this.width, this.height);
       this.drawGrid();
       if (colors.halo) this.drawHalo(scene2, at2);
-      const draw = { face: this.drawFace, link: this.drawLink, circle: this.drawCircle };
-      for (const { kind, element } of stackOf(scene2)) draw[kind].call(this, element, at2, isChosen(kind, element.id));
+      this.drawShapes(scene2, at2, isChosen);
       for (const r of scene2.rules) this.drawRule(r, at2, isChosen("rule", r.id));
       if (active?.kind === "node" && pull) this.drawPull(at2.get(active.id), pull);
       if (base && scene2.baseNode !== null) this.drawBase(at2.get(scene2.baseNode));
+      this.drawNodes(scene2, at2, isChosen, picks, candidate);
+      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.textBaseline = "middle";
+      picks.forEach((id, i) => this.drawLabel(at2.get(id), `${i + 1}`));
+      for (const id of marked) if (!picks.includes(id)) this.drawLabel(at2.get(id), `${id}`);
+    }
+    /** 링크, 원, 면을 겹침 순서대로 그린다. */
+    drawShapes(scene2, at2, isChosen = () => false) {
+      const draw = { face: this.drawFace, link: this.drawLink, circle: this.drawCircle };
+      for (const { kind, element } of stackOf(scene2)) draw[kind].call(this, element, at2, isChosen(kind, element.id));
+    }
+    /** 잡을 수 있는 노드. 고정은 빨간색, 슬라이더는 고리로 보인다(UI-03). */
+    drawNodes(scene2, at2, isChosen, picks = [], candidate = null) {
+      const { colors } = this;
       const sliders = new Map(scene2.rules.filter((r) => r.type === "slider").map((r) => [r.nodes[0], r]));
       for (const n of scene2.nodes) {
         if (n.internal) continue;
@@ -1528,10 +1566,6 @@ header{grid-column:1/-1}
         if (slider) this.ring(at2.get(n.id), 12, color);
         if (n.id === candidate) this.ring(at2.get(n.id), 17, colors.accent, 3);
       }
-      ctx.font = "600 13px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-      picks.forEach((id, i) => this.drawLabel(at2.get(id), `${i + 1}`));
-      for (const id of marked) if (!picks.includes(id)) this.drawLabel(at2.get(id), `${id}`);
     }
     drawNode(p, color, radius, fill) {
       const { ctx } = this;
@@ -1725,7 +1759,7 @@ header{grid-column:1/-1}
   };
 
   // src/input/pointer.js
-  var isArea = (item) => item.kind === "face" || item.kind === "circle";
+  var isArea = (item) => item.kind === "face" || item.kind === "circle" || item.kind === "object";
   function listen(canvas, on) {
     const pointers = /* @__PURE__ */ new Map();
     let driver = null;
@@ -1821,7 +1855,7 @@ header{grid-column:1/-1}
       } else if (driver) {
         if (p.item) on.heldChange(held());
       } else if (e.type === "pointerup" && !p.moved && !p.far && !p.pinched && !p.idle) {
-        const id = p.item?.kind === "node" && !on.picking?.() ? p.item.id : null;
+        const id = p.item?.kind === "node" && !on.picking?.() ? `${p.item.object ?? ""}:${p.item.id}` : null;
         const again = id !== null && lastTap?.id === id && e.timeStamp - lastTap.time <= POINTER.doubleTapMs;
         lastTap = id === null || again ? null : { id, time: e.timeStamp };
         if (again) on.doubleTap(p.item);
