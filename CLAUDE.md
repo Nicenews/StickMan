@@ -23,6 +23,8 @@
   사용자는 화면 아래의 버전 숫자로 새 화면인지 확인한다.
 - 태블릿 페이지: https://claude.ai/artifact/6gN1B2m7aC7gvmgfxi4Dhi
   새로 만들지 말고 `dist/editor.html`을 같은 주소에 다시 올린다.
+- 애니메이터 페이지: https://claude.ai/artifact/AsLozEJmXaVW7jPzi8rFYt
+  같은 방법으로 `dist/animator.html`을 올린다.
 
 ## 컨텍스트 아끼기
 
